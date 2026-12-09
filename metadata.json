@@ -1,0 +1,8 @@
+{
+  "name": "ServiTex - Sistema de Taller",
+  "description": "Sistema integral de gestión para taller de reparación técnica: órdenes de servicio, patrón/PIN, clientes, punto de venta, contabilidad e impresión.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,630 @@
+{
+  "entities": {
+    "WorkshopProfile": {
+      "title": "WorkshopProfile",
+      "description": "Configuración general del taller, categorías de equipos, marcas y modelos propiedad del usuario autenticado.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del taller.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Datos comerciales y preferencias de comprobantes del taller."
+        },
+        "equipmentTypes": {
+          "type": "array",
+          "description": "Lista acotada de tipos de equipos visibles y configurados (máximo 40)."
+        },
+        "brandsByType": {
+          "type": "object",
+          "description": "Mapa de marcas agrupadas por tipo de equipo."
+        },
+        "modelsByBrand": {
+          "type": "object",
+          "description": "Mapa de modelos agrupados por marca."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al crear el taller."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor en la última actualización."
+        }
+      },
+      "required": [
+        "ownerId",
+        "settings",
+        "equipmentTypes",
+        "brandsByType",
+        "modelsByBrand",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Orden de servicio técnico de un equipo ingresado al taller.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "number",
+          "description": "Número correlativo de la orden."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "docType": {
+          "type": "string",
+          "enum": ["DNI", "CUIT", "Pasaporte", "CI", "RUT"]
+        },
+        "docNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "addressOrEmail": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Recibido",
+            "En reparación",
+            "Esperando repuesto",
+            "Listo para retirar",
+            "Entregado",
+            "Sin reparación"
+          ]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "Efectivo",
+            "Transferencia",
+            "Tarjeta Débito",
+            "Tarjeta Crédito",
+            "Mercado Pago",
+            "Cuenta Corriente"
+          ]
+        },
+        "equipmentType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "imeiOrSerial": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "accessories": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "physicalCondition": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "observations": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "reportedFault": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "repairWork": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "photos": {
+          "type": "array",
+          "description": "Lista acotada de hasta 5 fotos comprimidas del equipo."
+        },
+        "entryDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "deliveryDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "budget": {
+          "type": "number"
+        },
+        "paidDeposit": {
+          "type": "number"
+        },
+        "surchargePercent": {
+          "type": "number"
+        },
+        "surchargeAmount": {
+          "type": "number"
+        },
+        "totalService": {
+          "type": "number"
+        },
+        "balanceDue": {
+          "type": "number"
+        },
+        "lockMode": {
+          "type": "string",
+          "enum": ["pattern", "pin"]
+        },
+        "patternSequence": {
+          "type": "array",
+          "description": "Secuencia de nodos del patrón (máximo 9 elementos)."
+        },
+        "lockText": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "orderNumber",
+        "date",
+        "clientName",
+        "phone",
+        "docType",
+        "docNumber",
+        "addressOrEmail",
+        "status",
+        "paymentMethod",
+        "equipmentType",
+        "brand",
+        "model",
+        "imeiOrSerial",
+        "accessories",
+        "physicalCondition",
+        "observations",
+        "reportedFault",
+        "repairWork",
+        "photos",
+        "entryDate",
+        "deliveryDate",
+        "budget",
+        "paidDeposit",
+        "surchargePercent",
+        "surchargeAmount",
+        "totalService",
+        "balanceDue",
+        "lockMode",
+        "patternSequence",
+        "lockText",
+        "createdAt",
+        "updatedAt",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    },
+    "ClientRecord": {
+      "title": "ClientRecord",
+      "description": "Registro de cliente del taller (contiene datos personales aislados al propietario).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "docType": {
+          "type": "string",
+          "enum": ["DNI", "CUIT", "Pasaporte", "CI", "RUT"]
+        },
+        "docNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "addressOrEmail": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "phone",
+        "docType",
+        "docNumber",
+        "addressOrEmail",
+        "notes",
+        "createdAt",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    },
+    "QuickTemplate": {
+      "title": "QuickTemplate",
+      "description": "Plantilla técnica reutilizable para agilizar órdenes de reparación.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "equipmentType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "reportedFault": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "repairWork": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "estimatedPrice": {
+          "type": "number"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "equipmentType",
+        "reportedFault",
+        "repairWork",
+        "estimatedPrice",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    },
+    "AccountingEntry": {
+      "title": "AccountingEntry",
+      "description": "Movimiento de caja (ingreso o egreso) del taller.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["ingreso", "egreso"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "Efectivo",
+            "Transferencia",
+            "Tarjeta Débito",
+            "Tarjeta Crédito",
+            "Mercado Pago",
+            "Cuenta Corriente"
+          ]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "relatedOrderNumber": {
+          "type": "number"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "date",
+        "type",
+        "category",
+        "description",
+        "paymentMethod",
+        "amount",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    },
+    "PosProduct": {
+      "title": "PosProduct",
+      "description": "Producto o accesorio disponible en el punto de venta.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "price": {
+          "type": "number"
+        },
+        "cost": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "number"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "sku",
+        "name",
+        "category",
+        "price",
+        "cost",
+        "stock",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    },
+    "PosSale": {
+      "title": "PosSale",
+      "description": "Venta registrada desde el punto de venta del taller.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticketNumber": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "items": {
+          "type": "array",
+          "description": "Ítems vendidos en el ticket (entre 1 y 40)."
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "discountPercent": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "Efectivo",
+            "Transferencia",
+            "Tarjeta Débito",
+            "Tarjeta Crédito",
+            "Mercado Pago",
+            "Cuenta Corriente"
+          ]
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ticketNumber",
+        "date",
+        "items",
+        "subtotal",
+        "discountPercent",
+        "total",
+        "paymentMethod",
+        "clientName",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workshops/{userId}": {
+      "schema": { "$ref": "#/entities/WorkshopProfile" },
+      "description": "Documento raíz de cada taller con su configuración, tipos de equipo, marcas y modelos."
+    },
+    "/workshops/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ServiceOrder" },
+      "description": "Órdenes de servicio técnico pertenecientes al taller."
+    },
+    "/workshops/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientRecord" },
+      "description": "Cartera privada de clientes del taller."
+    },
+    "/workshops/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/QuickTemplate" },
+      "description": "Plantillas de servicio rápido del taller."
+    },
+    "/workshops/{userId}/accounting/{entryId}": {
+      "schema": { "$ref": "#/entities/AccountingEntry" },
+      "description": "Libro de movimientos contables del taller."
+    },
+    "/workshops/{userId}/posProducts/{productId}": {
+      "schema": { "$ref": "#/entities/PosProduct" },
+      "description": "Catálogo y stock de productos del punto de venta."
+    },
+    "/workshops/{userId}/posSales/{saleId}": {
+      "schema": { "$ref": "#/entities/PosSale" },
+      "description": "Historial de ventas realizadas en el punto de venta."
+    }
+  }
+}

@@ -1,0 +1,797 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Helpers
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateIso(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateIso(val) {
+      return val is string && (val.size() == 0 || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isWorkshopOwner(userId) {
+      return isOwner(userId)
+        && exists(/databases/$(database)/documents/workshops/$(userId))
+        && get(/databases/$(database)/documents/workshops/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidDocType(val) {
+      return val is string && val in ['DNI', 'CUIT', 'Pasaporte', 'CI', 'RUT'];
+    }
+
+    function isValidOrderStatus(val) {
+      return val is string && val in [
+        'Recibido',
+        'En reparación',
+        'Esperando repuesto',
+        'Listo para retirar',
+        'Entregado',
+        'Sin reparación'
+      ];
+    }
+
+    function isValidPaymentMethod(val) {
+      return val is string && val in [
+        'Efectivo',
+        'Transferencia',
+        'Tarjeta Débito',
+        'Tarjeta Crédito',
+        'Mercado Pago',
+        'Cuenta Corriente'
+      ];
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidWorkshopSettings(s) {
+      return s is map
+        && s.keys().hasAll([
+          'workshopName',
+          'workshopSubtitle',
+          'address',
+          'phone',
+          'email',
+          'taxId',
+          'currencySymbol',
+          'warrantyDays',
+          'ticketFooter',
+          'defaultCardSurcharge',
+          'customLogoUrl'
+        ])
+        && s.keys().hasOnly([
+          'workshopName',
+          'workshopSubtitle',
+          'address',
+          'phone',
+          'email',
+          'taxId',
+          'currencySymbol',
+          'warrantyDays',
+          'ticketFooter',
+          'defaultCardSurcharge',
+          'customLogoUrl'
+        ])
+        && s.workshopName is string && s.workshopName.size() >= 1 && s.workshopName.size() <= 120
+        && s.workshopSubtitle is string && s.workshopSubtitle.size() <= 120
+        && s.address is string && s.address.size() <= 200
+        && s.phone is string && s.phone.size() <= 40
+        && s.email is string && s.email.size() <= 140
+        && s.taxId is string && s.taxId.size() <= 60
+        && s.currencySymbol is string && s.currencySymbol.size() >= 1 && s.currencySymbol.size() <= 8
+        && s.warrantyDays is number && s.warrantyDays >= 0 && s.warrantyDays <= 3650
+        && s.ticketFooter is string && s.ticketFooter.size() <= 500
+        && s.defaultCardSurcharge is number && s.defaultCardSurcharge >= 0 && s.defaultCardSurcharge <= 200
+        && s.customLogoUrl is string && s.customLogoUrl.size() <= 350000;
+    }
+
+    function isValidWorkshopProfile(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'settings',
+          'equipmentTypes',
+          'brandsByType',
+          'modelsByBrand',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'settings',
+          'equipmentTypes',
+          'brandsByType',
+          'modelsByBrand',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidWorkshopSettings(data.settings)
+        && data.equipmentTypes is list
+        && data.equipmentTypes.size() <= 40
+        && (data.equipmentTypes.size() == 0 || data.equipmentTypes[0] is map)
+        && data.brandsByType is map
+        && data.brandsByType.size() <= 40
+        && data.modelsByBrand is map
+        && data.modelsByBrand.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceOrder(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'orderNumber',
+          'date',
+          'clientName',
+          'phone',
+          'docType',
+          'docNumber',
+          'addressOrEmail',
+          'status',
+          'paymentMethod',
+          'equipmentType',
+          'brand',
+          'model',
+          'imeiOrSerial',
+          'accessories',
+          'physicalCondition',
+          'observations',
+          'reportedFault',
+          'repairWork',
+          'photos',
+          'entryDate',
+          'deliveryDate',
+          'budget',
+          'paidDeposit',
+          'surchargePercent',
+          'surchargeAmount',
+          'totalService',
+          'balanceDue',
+          'lockMode',
+          'patternSequence',
+          'lockText',
+          'createdAt',
+          'updatedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'orderNumber',
+          'date',
+          'clientName',
+          'phone',
+          'docType',
+          'docNumber',
+          'addressOrEmail',
+          'status',
+          'paymentMethod',
+          'equipmentType',
+          'brand',
+          'model',
+          'imeiOrSerial',
+          'accessories',
+          'physicalCondition',
+          'observations',
+          'reportedFault',
+          'repairWork',
+          'photos',
+          'entryDate',
+          'deliveryDate',
+          'budget',
+          'paidDeposit',
+          'surchargePercent',
+          'surchargeAmount',
+          'totalService',
+          'balanceDue',
+          'lockMode',
+          'patternSequence',
+          'lockText',
+          'createdAt',
+          'updatedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.orderNumber is number && data.orderNumber >= 1 && data.orderNumber <= 99999999
+        && isValidDateIso(data.date)
+        && data.clientName is string && data.clientName.size() <= 140
+        && data.phone is string && data.phone.size() <= 40
+        && isValidDocType(data.docType)
+        && data.docNumber is string && data.docNumber.size() <= 40
+        && data.addressOrEmail is string && data.addressOrEmail.size() <= 180
+        && isValidOrderStatus(data.status)
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.equipmentType is string && data.equipmentType.size() >= 1 && data.equipmentType.size() <= 60
+        && data.brand is string && data.brand.size() <= 80
+        && data.model is string && data.model.size() <= 100
+        && data.imeiOrSerial is string && data.imeiOrSerial.size() <= 80
+        && data.accessories is string && data.accessories.size() <= 200
+        && data.physicalCondition is string && data.physicalCondition.size() <= 500
+        && data.observations is string && data.observations.size() <= 600
+        && data.reportedFault is string && data.reportedFault.size() <= 500
+        && data.repairWork is string && data.repairWork.size() <= 600
+        && data.photos is list && data.photos.size() <= 5
+        && (data.photos.size() == 0 || (data.photos[0] is string && data.photos[0].size() <= 250000))
+        && isValidOptionalDateIso(data.entryDate)
+        && isValidOptionalDateIso(data.deliveryDate)
+        && data.budget is number && data.budget >= 0 && data.budget <= 100000000
+        && data.paidDeposit is number && data.paidDeposit >= 0 && data.paidDeposit <= 100000000
+        && data.surchargePercent is number && data.surchargePercent >= 0 && data.surchargePercent <= 200
+        && data.surchargeAmount is number && data.surchargeAmount >= 0 && data.surchargeAmount <= 100000000
+        && data.totalService is number && data.totalService >= 0 && data.totalService <= 200000000
+        && data.balanceDue is number && data.balanceDue >= 0 && data.balanceDue <= 200000000
+        && data.lockMode is string && data.lockMode in ['pattern', 'pin']
+        && data.patternSequence is list && data.patternSequence.size() <= 9
+        && (data.patternSequence.size() == 0 || data.patternSequence[0] is number)
+        && data.lockText is string && data.lockText.size() <= 60
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidClientRecord(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'phone',
+          'docType',
+          'docNumber',
+          'addressOrEmail',
+          'notes',
+          'createdAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'phone',
+          'docType',
+          'docNumber',
+          'addressOrEmail',
+          'notes',
+          'createdAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.phone is string && data.phone.size() <= 40
+        && isValidDocType(data.docType)
+        && data.docNumber is string && data.docNumber.size() <= 40
+        && data.addressOrEmail is string && data.addressOrEmail.size() <= 180
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidQuickTemplate(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'equipmentType',
+          'reportedFault',
+          'repairWork',
+          'estimatedPrice',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'equipmentType',
+          'reportedFault',
+          'repairWork',
+          'estimatedPrice',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.equipmentType is string && data.equipmentType.size() >= 1 && data.equipmentType.size() <= 60
+        && data.reportedFault is string && data.reportedFault.size() <= 500
+        && data.repairWork is string && data.repairWork.size() <= 600
+        && data.estimatedPrice is number && data.estimatedPrice >= 0 && data.estimatedPrice <= 100000000
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidAccountingEntry(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'date',
+          'type',
+          'category',
+          'description',
+          'paymentMethod',
+          'amount',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'date',
+          'type',
+          'category',
+          'description',
+          'paymentMethod',
+          'amount',
+          'relatedOrderNumber',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidDateIso(data.date)
+        && data.type is string && data.type in ['ingreso', 'egreso']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.amount is number && data.amount >= 0 && data.amount <= 200000000
+        && (!('relatedOrderNumber' in data) || (data.relatedOrderNumber is number && data.relatedOrderNumber >= 1))
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidPosProduct(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'sku',
+          'name',
+          'category',
+          'price',
+          'cost',
+          'stock',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'sku',
+          'name',
+          'category',
+          'price',
+          'cost',
+          'stock',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.category is string && data.category.size() <= 60
+        && data.price is number && data.price >= 0 && data.price <= 100000000
+        && data.cost is number && data.cost >= 0 && data.cost <= 100000000
+        && data.stock is number && data.stock >= 0 && data.stock <= 1000000
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidPosSale(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'ticketNumber',
+          'date',
+          'items',
+          'subtotal',
+          'discountPercent',
+          'total',
+          'paymentMethod',
+          'clientName',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'ticketNumber',
+          'date',
+          'items',
+          'subtotal',
+          'discountPercent',
+          'total',
+          'paymentMethod',
+          'clientName',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ticketNumber is number && data.ticketNumber >= 1 && data.ticketNumber <= 99999999
+        && isValidDateIso(data.date)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 40
+        && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 200000000
+        && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 100
+        && data.total is number && data.total >= 0 && data.total <= 200000000
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.clientName is string && data.clientName.size() <= 140
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collections & Master Gate Subcollections
+    // =========================================================================
+    match /workshops/{userId} {
+      allow get: if isValidId(userId)
+        && isOwner(userId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidWorkshopProfile(incoming())
+        && incoming().ownerId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidWorkshopProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update workshop settings
+          incoming().diff(existing()).affectedKeys().hasOnly(['settings', 'updatedAt'])
+          ||
+          // Action: Update equipment catalog (types, brands, models)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'equipmentTypes',
+            'brandsByType',
+            'modelsByBrand',
+            'updatedAt'
+          ])
+          ||
+          // Action: Restore or reset full workshop profile
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'settings',
+            'equipmentTypes',
+            'brandsByType',
+            'modelsByBrand',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Service Orders (/workshops/{userId}/orders/{orderId})
+      // -----------------------------------------------------------------------
+      match /orders/{orderId} {
+        allow get: if isValidId(userId)
+          && isValidId(orderId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(orderId)
+          && isValidServiceOrder(incoming())
+          && incoming().id == orderId
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time
+          && isWorkshopOwner(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(orderId)
+          && isValidServiceOrder(incoming())
+          && isWorkshopOwner(userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && existing().status != 'Entregado'
+          && existing().status != 'Sin reparación'
+          && (
+            // Action: Quick status transition
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'serverUpdatedAt'])
+            ||
+            // Action: Full order edit / payment update
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'orderNumber',
+              'date',
+              'clientName',
+              'phone',
+              'docType',
+              'docNumber',
+              'addressOrEmail',
+              'status',
+              'paymentMethod',
+              'equipmentType',
+              'brand',
+              'model',
+              'imeiOrSerial',
+              'accessories',
+              'physicalCondition',
+              'observations',
+              'reportedFault',
+              'repairWork',
+              'photos',
+              'entryDate',
+              'deliveryDate',
+              'budget',
+              'paidDeposit',
+              'surchargePercent',
+              'surchargeAmount',
+              'totalService',
+              'balanceDue',
+              'lockMode',
+              'patternSequence',
+              'lockText',
+              'updatedAt',
+              'serverUpdatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(orderId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // Clients (/workshops/{userId}/clients/{clientId})
+      // -----------------------------------------------------------------------
+      match /clients/{clientId} {
+        allow get: if isValidId(userId)
+          && isValidId(clientId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(clientId)
+          && isValidClientRecord(incoming())
+          && incoming().id == clientId
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time
+          && isWorkshopOwner(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(clientId)
+          && isValidClientRecord(incoming())
+          && isWorkshopOwner(userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && (
+            // Action: Update client contact and notes
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'phone',
+              'docType',
+              'docNumber',
+              'addressOrEmail',
+              'notes',
+              'serverUpdatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(clientId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // Quick Templates (/workshops/{userId}/templates/{templateId})
+      // -----------------------------------------------------------------------
+      match /templates/{templateId} {
+        allow get: if isValidId(userId)
+          && isValidId(templateId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(templateId)
+          && isValidQuickTemplate(incoming())
+          && incoming().id == templateId
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time
+          && isWorkshopOwner(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(templateId)
+          && isValidQuickTemplate(incoming())
+          && isWorkshopOwner(userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && (
+            // Action: Edit template details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'equipmentType',
+              'reportedFault',
+              'repairWork',
+              'estimatedPrice',
+              'serverUpdatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(templateId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // Accounting Entries (/workshops/{userId}/accounting/{entryId})
+      // -----------------------------------------------------------------------
+      match /accounting/{entryId} {
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidAccountingEntry(incoming())
+          && incoming().id == entryId
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time
+          && isWorkshopOwner(userId);
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId)
+          && isValidId(entryId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // POS Products (/workshops/{userId}/posProducts/{productId})
+      // -----------------------------------------------------------------------
+      match /posProducts/{productId} {
+        allow get: if isValidId(userId)
+          && isValidId(productId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(productId)
+          && isValidPosProduct(incoming())
+          && incoming().id == productId
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time
+          && isWorkshopOwner(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(productId)
+          && isValidPosProduct(incoming())
+          && isWorkshopOwner(userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && (
+            // Action: Deduct or restock product inventory
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'serverUpdatedAt'])
+            ||
+            // Action: Update product catalog pricing or details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'sku',
+              'name',
+              'category',
+              'price',
+              'cost',
+              'stock',
+              'serverUpdatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(productId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // POS Sales (/workshops/{userId}/posSales/{saleId})
+      // -----------------------------------------------------------------------
+      match /posSales/{saleId} {
+        allow get: if isValidId(userId)
+          && isValidId(saleId)
+          && isWorkshopOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(saleId)
+          && isValidPosSale(incoming())
+          && incoming().id == saleId
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time
+          && isWorkshopOwner(userId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
